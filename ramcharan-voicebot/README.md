@@ -1,4 +1,4 @@
-# Ramcharan Voice Bot – deploy in ~5 minutes (no coding)
+# Ramcharan Voice Bot 
 
 1. Get a FREE API key: https://aistudio.google.com/apikey  (Google Gemini) – click "Create API key", copy it.
 2. Put this folder on GitHub: create a new repo at github.com/new, click "uploading an existing file", drag in `index.html`, `package.json`, `README.md` and the `api` folder (with chat.js inside), then Commit.
