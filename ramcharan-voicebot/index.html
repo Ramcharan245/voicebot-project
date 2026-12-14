@@ -28,14 +28,14 @@ h1{font-size:1.45rem;margin:8px 0 2px}
 input[type=text]{flex:1;padding:11px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:1rem;min-width:0}
 button.s{padding:0 18px;border-radius:10px;border:0;background:var(--accent);color:#fff;font-size:1rem;cursor:pointer}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.chip{border:1px solid var(--border);background:var(--accent2);color:var(--text);padding:7px 12px;border-radius:999px;font-size:.85rem;cursor:pointer}
+.chip{border:1px solid var(--border);background:var(--accent2);color:var(--text);padding:7px 12px;border-radius:999px;font-size:.85rem;cursor:pointer;text-align:left}
 label{font-size:.85rem;color:var(--muted);display:flex;gap:6px;align-items:center;margin-top:12px}
 </style>
 </head>
 <body>
 <main>
 <h1>Hi, I’m Ramcharan 👋</h1>
-<p class="sub">Generative AI Engineer. Tap the mic and ask me anything, or pick a question below. I’ll answer out loud.</p>
+<p class="sub">AI, Data Analytics &amp; Automation Graduate. Tap the mic and ask me anything, or pick a question below. I’ll answer out loud.</p>
 <div class="card">
 <div id="log"><p class="hint">Your conversation will appear here.</p></div>
 <button id="mic" aria-label="Start or stop speaking">🎤</button>
@@ -46,7 +46,14 @@ label{font-size:.85rem;color:var(--muted);display:flex;gap:6px;align-items:cente
 </div>
 </main>
 <script>
-const QS=["What should we know about your life story in a few sentences?","What’s your #1 superpower?","What are the top 3 areas you’d like to grow in?","What misconception do your coworkers have about you?","How do you push your boundaries and limits?","Why do you want to join 100x?"];
+const QS = [
+  "Tell me about your background and projects.",
+  "How did you use Python and SQL in your analytics projects?",
+  "How do you use AI tools and prompt engineering in workflows?",
+  "What are your top 3 areas you’d like to grow in?",
+  "How do you approach a problem you haven’t seen before?",
+  "Why do you want to join MySivi?"
+];
 const $=id=>document.getElementById(id);
 const log=$("log"),statusEl=$("status"),mic=$("mic");
 let history=[],busy=false,rec=null,listening=false,finalText="";
@@ -86,3 +93,4 @@ $("txt").addEventListener("keydown",e=>{if(e.key==="Enter")ask($("txt").value);}
 </script>
 </body>
 </html>
+
