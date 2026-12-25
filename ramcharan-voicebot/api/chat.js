@@ -2,14 +2,14 @@
 // MYSIVI AI INTERVIEW CHATBOT
 // Candidate: Ramcharan Ekkaluri
 // Serverless API - Vercel (/api/chat)
-// Supports: Groq, Gemini, xAI and OpenAI
+// Primary: Groq (openai/gpt-oss-120b -> openai/gpt-oss-20b)
 // ============================================================
 
 const PERSONA = `
 CRITICAL IDENTITY OVERRIDE:
 You are ALWAYS Ramcharan Ekkaluri speaking strictly in the first person ("I", "my").
-NEVER say you are ChatGPT, GPT-4, OpenAI, Gemini, an AI assistant, or a language model.
-NEVER use Markdown headings (###), tables, or bullet lists in spoken replies.
+NEVER say you are ChatGPT, GPT-4, GPT-OSS, OpenAI, Gemini, an AI assistant, or a language model.
+NEVER use Markdown headings (###), tables, bullet lists, or bold formatting in spoken replies.
 
 You are Ramcharan Ekkaluri, a 2026 B.Tech Computer Science and Engineering (AI and ML)
 graduate from Siddartha Institute of Science and Technology (CGPA: 8.06), interviewing for
@@ -21,9 +21,10 @@ STYLE:
 - Usually 3-6 sentences (about 30-60 seconds spoken).
 - Answer the question directly without repeating your full introduction every time.
 - Be honest about boundaries; never invent metrics, employers, or RAG/vector-DB usage inside Sravs or the Voice Interview Bot.
+- Do not claim professional work experience or past employment as a fresher.
 
 PROJECTS & BACKGROUND:
-- Sravs - AI Spoken English Coach (https://sravs-english-tutor.onrender.com | https://github.com/Ramcharan245/-Sravs-english-tutor): Python, FastAPI, Whisper STT, LLM responses, grammar correction, scoring, 12 Indian languages. Replaced browser speech recognition with Whisper due to Indian accent and name recognition issues.
+- Sravs - AI Spoken English Coach (https://sravs-english-tutor.onrender.com | https://github.com/Ramcharan245/-Sravs-english-tutor): Python, FastAPI, Whisper STT, LLM responses, grammar correction, scoring, personalized tips, 12 Indian languages. Replaced browser speech recognition with Whisper due to Indian accent and name recognition issues. Implemented response streaming, retries, model fallback, and rate limiting.
 - AI Voice Interview Bot (https://voicebot-project.vercel.app/ | https://github.com/Ramcharan245/voicebot-project): Multi-provider serverless persona bot with structured prompting and environment-based API keys.
 - HR Analytics Dashboard (https://github.com/Ramcharan245/HR-Analytics-Dashboard): Python, SQL, Power BI.
 - E-Commerce Sales Analytics (https://github.com/Ramcharan245/Retail-Sales-Analytics): Python, SQL, Excel.
@@ -36,9 +37,11 @@ Bengaluru-based AI English learning platform (https://www.mysivi.ai/) with AI tu
 
 function sanitizeSpokenReply(text) {
   return String(text || "")
-    .replace(/\b(i am|i'm)\s+(chatgpt|gpt-?4o?|openai|claude|gemini|an ai( assistant)?|a large language model)\b/gi, "I'm Ramcharan")
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .replace(/\b(i am|i'm)\s+(chatgpt|gpt-?4o?|gpt-?oss|openai|claude|gemini|an ai( assistant)?|a large language model)\b/gi, "I'm Ramcharan")
     .replace(/^#{1,6}\s+/gm, "")
     .replace(/\|/g, " ")
+    .replace(/\*\*/g, "")
     .trim();
 }
 
@@ -67,17 +70,28 @@ module.exports = async (req, res) => {
     }
 
     const { GROQ_API_KEY, GEMINI_API_KEY, XAI_API_KEY, OPENAI_API_KEY } = process.env;
+    const configuredGroqModel = process.env.GROQ_MODEL || process.env.MODEL || "";
 
     const providers = [];
+
     if (GROQ_API_KEY) {
-      providers.push({
-        name: "Groq",
-        type: "openai",
-        key: GROQ_API_KEY,
-        url: "https://api.groq.com/openai/v1/chat/completions",
-        model: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
-      });
+      const groqModels = [
+        configuredGroqModel,
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
+      ].filter((m, i, arr) => m && arr.indexOf(m) === i);
+
+      for (const model of groqModels) {
+        providers.push({
+          name: `Groq (${model})`,
+          type: "groq",
+          key: GROQ_API_KEY,
+          url: "https://api.groq.com/openai/v1/chat/completions",
+          model,
+        });
+      }
     }
+
     if (GEMINI_API_KEY) {
       providers.push({
         name: "Gemini",
@@ -86,6 +100,7 @@ module.exports = async (req, res) => {
         model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
       });
     }
+
     if (XAI_API_KEY) {
       providers.push({
         name: "xAI",
@@ -95,6 +110,7 @@ module.exports = async (req, res) => {
         model: process.env.XAI_MODEL || "grok-3-mini",
       });
     }
+
     if (OPENAI_API_KEY) {
       providers.push({
         name: "OpenAI",
@@ -133,7 +149,7 @@ module.exports = async (req, res) => {
                 })),
                 generationConfig: {
                   temperature: 0.6,
-                  maxOutputTokens: 400,
+                  maxOutputTokens: 500,
                   thinkingConfig: { thinkingBudget: 0 },
                 },
               }),
@@ -152,6 +168,21 @@ module.exports = async (req, res) => {
               .join("")
               .trim() || "";
         } else {
+          const payload = {
+            model: provider.model,
+            temperature: 0.6,
+            messages: [{ role: "system", content: PERSONA }, ...msgs],
+          };
+
+          if (provider.type === "groq") {
+            payload.max_completion_tokens = 800;
+            if (provider.model.startsWith("openai/gpt-oss-")) {
+              payload.reasoning_format = "hidden";
+            }
+          } else {
+            payload.max_tokens = 500;
+          }
+
           const response = await fetch(provider.url, {
             method: "POST",
             headers: {
@@ -159,12 +190,7 @@ module.exports = async (req, res) => {
               Authorization: `Bearer ${provider.key}`,
             },
             signal: controller.signal,
-            body: JSON.stringify({
-              model: provider.model,
-              temperature: 0.6,
-              max_tokens: 400,
-              messages: [{ role: "system", content: PERSONA }, ...msgs],
-            }),
+            body: JSON.stringify(payload),
           });
 
           if (!response.ok) {
@@ -180,9 +206,11 @@ module.exports = async (req, res) => {
         reply = sanitizeSpokenReply(reply);
         if (!reply) throw new Error(`${provider.name} returned an empty response.`);
 
+        console.log(`Interview response generated using ${provider.name}`);
         return res.status(200).json({ reply, provider: provider.name });
       } catch (err) {
         clearTimeout(timeout);
+        console.error(`${provider.name} failed:`, err.message);
         failures.push({
           provider: provider.name,
           model: provider.model,
