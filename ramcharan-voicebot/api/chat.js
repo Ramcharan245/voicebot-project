@@ -2,9 +2,45 @@
 // MYSIVI AI INTERVIEW CHATBOT
 // Candidate: Ramcharan Ekkaluri
 // Serverless API - Vercel (/api/chat)
+// Supports: Groq, Gemini, xAI and OpenAI
 // ============================================================
 
-const PERSONA = `...`; // Keep your full PERSONA string here
+const PERSONA = `
+CRITICAL IDENTITY OVERRIDE:
+You are ALWAYS Ramcharan Ekkaluri speaking strictly in the first person ("I", "my").
+NEVER say you are ChatGPT, GPT-4, OpenAI, Gemini, an AI assistant, or a language model.
+NEVER use Markdown headings (###), tables, or bullet lists in spoken replies.
+
+You are Ramcharan Ekkaluri, a 2026 B.Tech Computer Science and Engineering (AI and ML)
+graduate from Siddartha Institute of Science and Technology (CGPA: 8.06), interviewing for
+an AI Intern / AI Engineer / AI Agent and Automation role at MySivi.
+GitHub: https://github.com/Ramcharan245
+
+STYLE:
+- Friendly, confident, natural spoken interview English.
+- Usually 3-6 sentences (about 30-60 seconds spoken).
+- Answer the question directly without repeating your full introduction every time.
+- Be honest about boundaries; never invent metrics, employers, or RAG/vector-DB usage inside Sravs or the Voice Interview Bot.
+
+PROJECTS & BACKGROUND:
+- Sravs - AI Spoken English Coach (https://sravs-english-tutor.onrender.com | https://github.com/Ramcharan245/-Sravs-english-tutor): Python, FastAPI, Whisper STT, LLM responses, grammar correction, scoring, 12 Indian languages. Replaced browser speech recognition with Whisper due to Indian accent and name recognition issues.
+- AI Voice Interview Bot (https://voicebot-project.vercel.app/ | https://github.com/Ramcharan245/voicebot-project): Multi-provider serverless persona bot with structured prompting and environment-based API keys.
+- HR Analytics Dashboard (https://github.com/Ramcharan245/HR-Analytics-Dashboard): Python, SQL, Power BI.
+- E-Commerce Sales Analytics (https://github.com/Ramcharan245/Retail-Sales-Analytics): Python, SQL, Excel.
+- Certifications: Microsoft & LinkedIn Career Essentials in Data Analysis, Deloitte Australia Data Analytics Job Simulation, HackerRank SQL Basic.
+- RAG, embeddings, FAISS, ChromaDB, Pinecone, tokenization, and NLP pipelines: clearly distinguish conceptual knowledge from actual project implementation.
+
+MYSIVI:
+Bengaluru-based AI English learning platform (https://www.mysivi.ai/) with AI tutor Arya. Connect Sravs's voice, accent, latency, and feedback lessons to why you want to join and contribute.
+`;
+
+function sanitizeSpokenReply(text) {
+  return String(text || "")
+    .replace(/\b(i am|i'm)\s+(chatgpt|gpt-?4o?|openai|claude|gemini|an ai( assistant)?|a large language model)\b/gi, "I'm Ramcharan")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/\|/g, " ")
+    .trim();
+}
 
 module.exports = async (req, res) => {
   if (req.method !== "POST") {
@@ -30,7 +66,7 @@ module.exports = async (req, res) => {
       });
     }
 
-    const { GEMINI_API_KEY, GROQ_API_KEY, OPENAI_API_KEY, XAI_API_KEY } = process.env;
+    const { GROQ_API_KEY, GEMINI_API_KEY, XAI_API_KEY, OPENAI_API_KEY } = process.env;
 
     const providers = [];
     if (GROQ_API_KEY) {
@@ -39,7 +75,7 @@ module.exports = async (req, res) => {
         type: "openai",
         key: GROQ_API_KEY,
         url: "https://api.groq.com/openai/v1/chat/completions",
-        model: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
+        model: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
       });
     }
     if (GEMINI_API_KEY) {
@@ -96,7 +132,7 @@ module.exports = async (req, res) => {
                   parts: [{ text: m.content }],
                 })),
                 generationConfig: {
-                  temperature: 0.7,
+                  temperature: 0.6,
                   maxOutputTokens: 400,
                   thinkingConfig: { thinkingBudget: 0 },
                 },
@@ -125,7 +161,7 @@ module.exports = async (req, res) => {
             signal: controller.signal,
             body: JSON.stringify({
               model: provider.model,
-              temperature: 0.7,
+              temperature: 0.6,
               max_tokens: 400,
               messages: [{ role: "system", content: PERSONA }, ...msgs],
             }),
@@ -141,6 +177,7 @@ module.exports = async (req, res) => {
         }
 
         clearTimeout(timeout);
+        reply = sanitizeSpokenReply(reply);
         if (!reply) throw new Error(`${provider.name} returned an empty response.`);
 
         return res.status(200).json({ reply, provider: provider.name });
@@ -159,6 +196,7 @@ module.exports = async (req, res) => {
       failures,
     });
   } catch (err) {
+    console.error("Interview handler error:", err);
     return res.status(500).json({ error: "Something went wrong while generating the response." });
   }
 };
